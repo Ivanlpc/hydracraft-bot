@@ -15,13 +15,12 @@ const MySQLTrigger = {
   statement: STATEMENTS.UPDATE,
   onEvent: async (event) => {
     for (const row of event.affectedRows) {
-      if (!row.after.lastNickname || !row.before.lastNickname) return
-      if (row.after.lastNickname === null || row.before.lastNickname === null) return
-      if (row.after.premiumId === null || row.before.premiumId === null) return
-      if (row.after.premiumId !== row.before.premiumId) return
-      if (row.after.lastNickname === row.before.lastNickname) return
       const oldNickname = row.before.lastNickname
       const newNickname = row.after.lastNickname
+      if (!oldNickname || !newNickname) continue
+      if (row.after.premiumId === null || row.after.premiumId !== row.before.premiumId) continue
+      if (oldNickname.toLowerCase() === newNickname.toLowerCase()) continue
+
       const result = await updatePaymentNickname(oldNickname, newNickname)
       if (result) {
         webhook.send({

@@ -55,3 +55,25 @@ test('an ignored permission does not skip the rest of a binlog batch', async () 
   assert.deepEqual(operations, ['removed', 'synced'])
   assert.equal(s.sent.length, 1)
 })
+
+test('premium nickname changes ignore casing and process later renames in the same batch', async () => {
+  const s = setup()
+  s.deps['@rodrigogs/mysql-events'] = { STATEMENTS: { UPDATE: 'UPDATE' } }
+  const updates = []
+  s.deps['../../../api/controllers/User'].updatePaymentNickname = async (...nicknames) => {
+    updates.push(nicknames)
+    return true
+  }
+  s.deps['../../../Embeds'].nickname_update_embed = (...nicknames) => nicknames
+  const trigger = load('events/binary_logs/types/NicknameChange.js', s.deps)
+
+  await trigger.onEvent({
+    affectedRows: [
+      { before: { premiumId: 'uuid', lastNickname: 'Player' }, after: { premiumId: 'uuid', lastNickname: 'PLAYER' } },
+      { before: { premiumId: 'uuid', lastNickname: 'PLAYER' }, after: { premiumId: 'uuid', lastNickname: 'NewPlayer' } }
+    ]
+  })
+
+  assert.deepEqual(updates, [['PLAYER', 'NewPlayer']])
+  assert.deepEqual(s.sent, [{ embeds: [['PLAYER', 'NewPlayer']] }])
+})
